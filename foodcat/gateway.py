@@ -156,6 +156,32 @@ def create_app():
 
         return jsonify(**metrics, shap_values=shap_values)
 
+    @app.post("/api/explain/compare")
+    def compare_delivery_explanations():
+        try:
+            payload = _read_delivery_features()
+        except BadRequest as error:
+            return jsonify(error=error.description), 400
+
+        from .explanation_comparison import compare_supplied_explanations
+        from .inference import InputValidationError
+
+        try:
+            result = compare_supplied_explanations(payload)
+        except InputValidationError as error:
+            return jsonify(error=str(error)), 400
+
+        directional = result["Directional Agreement"]
+        return jsonify(
+            source="client_supplied",
+            lime_top_three=result["LIME Top 3"],
+            shap_top_three=result["SHAP Top 3"],
+            shared_features=result["Shared Features"],
+            feature_agreement=result["Feature Agreement"],
+            comparable_features=result["Comparable Features"],
+            directional_agreement=None if math.isnan(directional) else float(directional),
+        )
+
     return app
 
 

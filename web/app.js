@@ -33,8 +33,9 @@ const predictButton = deliveryForm.querySelector('button[type="submit"]');
 const predictionResult = document.getElementById("prediction-result");
 const predictionTime = document.getElementById("prediction-time");
 const predictionModel = document.getElementById("prediction-model");
-const limeExplanation = setupLimeExplanation();
-const shapExplanation = setupShapExplanation();
+const comparison = setupExplanationComparison();
+const limeExplanation = setupLimeExplanation((body, values) => comparison.setResult("lime", body, values));
+const shapExplanation = setupShapExplanation((body, values) => comparison.setResult("shap", body, values));
 let pendingPrediction = null;
 
 function clearPrediction() {
@@ -47,6 +48,7 @@ function clearPrediction() {
   predictionModel.textContent = "";
   limeExplanation.clear();
   shapExplanation.clear();
+  comparison.clear();
 }
 
 deliveryForm.addEventListener("submit", async (event) => {
@@ -97,6 +99,7 @@ deliveryForm.addEventListener("submit", async (event) => {
     predictionResult.hidden = false;
     limeExplanation.showForPrediction(body);
     shapExplanation.showForPrediction(body);
+    comparison.showForPrediction(body);
     formStatus.textContent = "";
   } catch {
     if (pendingPrediction === request) {

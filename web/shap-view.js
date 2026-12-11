@@ -87,7 +87,7 @@ function renderShapTable(values, tableBody) {
   }
 }
 
-function setupShapExplanation() {
+function setupShapExplanation(onResult) {
   const section = document.getElementById("shap-explanation");
   const button = document.getElementById("explain-shap");
   const status = document.getElementById("shap-status");
@@ -125,16 +125,18 @@ function setupShapExplanation() {
     if (predictionBody === null || pendingExplanation) return;
 
     const request = new AbortController();
+    const body = predictionBody;
     pendingExplanation = request;
     button.disabled = true;
     resultPanel.hidden = true;
     status.textContent = "Calculating exact SHAP. This may take some time.";
+    onResult(body, null);
 
     try {
       const response = await fetch("/api/explain/shap", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: predictionBody,
+        body,
         signal: request.signal,
       });
       const result = await response.json().catch(() => null);
@@ -165,6 +167,7 @@ function setupShapExplanation() {
       renderShapTable(result.shap_values, tableBody);
       resultPanel.hidden = false;
       status.textContent = "SHAP explanation ready.";
+      onResult(body, result.shap_values);
     } catch {
       if (pendingExplanation === request) {
         status.textContent = "Could not reach the explanation service. Please try again.";

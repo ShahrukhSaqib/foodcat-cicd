@@ -253,6 +253,25 @@
             </details>
           </div>
         </section>
+        <section class="explanation-comparison" id="explanation-comparison" aria-labelledby="comparison-heading" hidden>
+          <h3 id="comparison-heading">Explanation Comparison</h3>
+          <button class="comparison-trigger" id="compare-explanations" type="button" disabled>Compare LIME and SHAP</button>
+          <p class="comparison-status" id="comparison-status" role="status"></p>
+          <div id="comparison-result" hidden>
+            <p class="field-note">This comparison uses the explanation values supplied by this browser. The server validates their declared inputs and uses the supplied scores as given.</p>
+            <dl class="comparison-metrics">
+              <div><dt>LIME top three</dt><dd id="comparison-lime-top"></dd></div>
+              <div><dt>SHAP top three</dt><dd id="comparison-shap-top"></dd></div>
+              <div><dt>Shared features</dt><dd id="comparison-shared"></dd></div>
+              <div><dt>Feature agreement</dt><dd id="comparison-feature-agreement"></dd></div>
+              <div><dt>Comparable features for directional agreement</dt><dd id="comparison-comparable"></dd></div>
+              <div><dt>Directional agreement</dt><dd id="comparison-directional-agreement"></dd></div>
+            </dl>
+            <p class="field-note">The notebook ranks each method’s features by absolute magnitude. Feature agreement is the number of shared top-three features divided by three.</p>
+            <p class="field-note">Directional agreement is the fraction of comparable features with matching signs. A comparable feature is shared and categorical, has both matching and different values in the SHAP background, and has magnitudes greater than 10⁻¹⁰ in both explanations. N/A means the comparison has no eligible features.</p>
+            <p class="field-note">LIME coefficients describe the local surrogate. SHAP contributions attribute the model prediction relative to its background baseline. Agreement measures overlap and sign alignment between the explanations.</p>
+          </div>
+        </section>
       </section>
     </div>
   </main>
@@ -266,6 +285,7 @@
   <script src="/static/delivery-demo.js" defer></script>
   <script src="/static/lime-view.js" defer></script>
   <script src="/static/shap-view.js" defer></script>
+  <script src="/static/comparison-view.js" defer></script>
   <script src="/static/app.js" defer></script>
 </body>
 </html>

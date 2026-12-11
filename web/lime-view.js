@@ -80,7 +80,7 @@ function renderLimeCoefficients(coefficients, chart, tableBody) {
   }
 }
 
-function setupLimeExplanation() {
+function setupLimeExplanation(onResult) {
   const section = document.getElementById("lime-explanation");
   const button = document.getElementById("explain-lime");
   const status = document.getElementById("lime-status");
@@ -116,16 +116,18 @@ function setupLimeExplanation() {
     if (predictionBody === null || pendingExplanation) return;
 
     const request = new AbortController();
+    const body = predictionBody;
     pendingExplanation = request;
     button.disabled = true;
     resultPanel.hidden = true;
     status.textContent = "Generating LIME explanation…";
+    onResult(body, null);
 
     try {
       const response = await fetch("/api/explain/lime", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: predictionBody,
+        body,
         signal: request.signal,
       });
       const result = await response.json().catch(() => null);
@@ -149,6 +151,7 @@ function setupLimeExplanation() {
       renderLimeCoefficients(result.coefficients, chart, tableBody);
       resultPanel.hidden = false;
       status.textContent = "LIME explanation ready.";
+      onResult(body, result.coefficients);
     } catch {
       if (pendingExplanation === request) {
         status.textContent = "Could not reach the explanation service. Please try again.";

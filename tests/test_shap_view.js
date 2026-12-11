@@ -73,7 +73,7 @@ function dashboard(features = demo) {
       return transport(url, options);
     },
   });
-  for (const file of ["delivery-demo.js", "lime-view.js", "shap-view.js", "app.js"]) {
+  for (const file of ["delivery-demo.js", "lime-view.js", "shap-view.js", "comparison-view.js", "app.js"]) {
     vm.runInContext(fs.readFileSync(path.join(root, "web", file), "utf8"), context);
   }
   return {
@@ -81,6 +81,8 @@ function dashboard(features = demo) {
     handle(fn) { transport = fn; },
     predict: () => form.fire("submit"),
     explain: () => nodes["explain-shap"].fire("click"),
+    explainLime: () => nodes["explain-lime"].fire("click"),
+    compare: () => nodes["compare-explanations"].fire("click"),
   };
 }
 
@@ -227,4 +229,118 @@ test("renders all five verified local SHAP exports without recomputing them", {
     assert(Math.abs(lastContribution - result.reconstructed_prediction_minutes) < 1e-12);
     assert.equal(view.nodes["shap-reconstructed"].textContent, result.reconstructed_prediction_minutes.toFixed(2) + " minutes");
   }
+});
+
+const lime = {
+  black_box_prediction_minutes: shap.black_box_prediction_minutes,
+  surrogate_prediction_minutes: 23.1,
+  fidelity: 0.5,
+  coefficients: values.map(({feature, value}) => ({feature, coefficient: value})),
+};
+const comparison = {
+  source: "client_supplied",
+  lime_top_three: ["Festival", "Road_traffic_density", "Delivery_person_Ratings"],
+  shap_top_three: ["Delivery_person_Age", "Road_traffic_density", "distance_km"],
+  shared_features: ["Road_traffic_density"],
+  feature_agreement: 1 / 3,
+  comparable_features: ["Road_traffic_density"],
+  directional_agreement: 1,
+};
+
+function explanationRoutes(url, comparable = comparison) {
+  if (url === "/api/predict") return prediction(shap.black_box_prediction_minutes);
+  if (url === "/api/explain/lime") return response(lime);
+  if (url === "/api/explain/shap") return response(shap);
+  return response(comparable);
+}
+
+test("compares the two displayed results and submits the same prediction snapshot without recomputing", async () => {
+  const view = dashboard();
+  view.handle((url) => explanationRoutes(url));
+  await view.predict();
+  await view.explain();
+  await view.compare();
+  assert(view.nodes["compare-explanations"].disabled);
+  assert(view.nodes["comparison-result"].hidden);
+  await view.explainLime();
+  assert(!view.nodes["compare-explanations"].disabled);
+  assert(view.nodes["comparison-result"].hidden);
+  await view.compare();
+  assert.deepEqual(view.calls.map(({url}) => url),
+    ["/api/predict", "/api/explain/shap", "/api/explain/lime", "/api/explain/compare"]);
+  const body = JSON.parse(view.calls[3].body);
+  assert.equal(JSON.stringify(body.shap.features), view.calls[0].body);
+  assert.equal(JSON.stringify(body.lime.features), view.calls[0].body);
+  assert.deepEqual(body.lime.coefficients, lime.coefficients);
+  assert.deepEqual(body.shap.shap_values, shap.shap_values);
+  assert.equal(view.nodes["comparison-lime-top"].textContent, "Festival, Road traffic, Rider rating");
+  assert.equal(view.nodes["comparison-shap-top"].textContent, "Rider age, Road traffic, Delivery distance");
+  assert.equal(view.nodes["comparison-shared"].textContent, "Road traffic");
+  assert.equal(view.nodes["comparison-comparable"].textContent, "Road traffic");
+  assert.equal(view.nodes["comparison-feature-agreement"].textContent, "33.3%");
+  assert.equal(view.nodes["comparison-directional-agreement"].textContent, "100%");
+});
+
+test("shows zero agreement and undefined direction, then clears both on reset or regeneration", async () => {
+  const view = dashboard();
+  view.handle((url) => explanationRoutes(url, {
+    ...comparison,
+    shap_top_three: ["Delivery_person_Age", "distance_km", "City"],
+    shared_features: [], comparable_features: [], feature_agreement: 0, directional_agreement: null,
+  }));
+  await view.predict();
+  await view.explainLime();
+  await view.explain();
+  await view.compare();
+  assert.equal(view.nodes["comparison-shared"].textContent, "None");
+  assert.equal(view.nodes["comparison-comparable"].textContent, "None");
+  assert.equal(view.nodes["comparison-feature-agreement"].textContent, "0%");
+  assert.equal(view.nodes["comparison-directional-agreement"].textContent, "N/A");
+  await view.explainLime();
+  assert(view.nodes["comparison-result"].hidden);
+  await view.form.fire("reset");
+  assert(view.nodes["explanation-comparison"].hidden);
+  await view.compare();
+  assert.equal(view.calls.filter((call) => call.url === "/api/explain/compare").length, 1);
+});
+
+test("aborts a stale comparison on scenario selection and suppresses duplicate requests", async () => {
+  const view = dashboard();
+  let finish;
+  view.handle((url) => url === "/api/explain/compare"
+    ? new Promise((resolve) => { finish = resolve; })
+    : explanationRoutes(url));
+  await view.predict();
+  await view.explainLime();
+  await view.explain();
+  const pending = view.compare();
+  assert(view.nodes["compare-explanations"].disabled);
+  await view.compare();
+  assert.equal(view.calls.length, 4);
+  view.nodes["scenario-profile"].value = "FC-1002";
+  await view.nodes["scenario-profile"].fire("change");
+  assert(view.calls[3].signal.aborted);
+  await view.predict();
+  finish(response(comparison));
+  await pending;
+  assert(view.nodes["comparison-result"].hidden);
+  assert(view.nodes["compare-explanations"].disabled);
+});
+
+test("keeps both explanations available when comparison fails and permits retry", async () => {
+  const view = dashboard();
+  view.handle((url) => url === "/api/explain/compare"
+    ? response({error: "LIME and SHAP must use the same delivery features."}, 400)
+    : explanationRoutes(url));
+  await view.predict();
+  await view.explainLime();
+  await view.explain();
+  await view.compare();
+  assert.match(view.nodes["comparison-status"].textContent, /same delivery features/);
+  assert(view.nodes["comparison-result"].hidden);
+  assert(!view.nodes["lime-result"].hidden && !view.nodes["shap-result"].hidden);
+  assert(!view.nodes["compare-explanations"].disabled);
+  view.handle((url) => explanationRoutes(url));
+  await view.compare();
+  assert(!view.nodes["comparison-result"].hidden);
 });

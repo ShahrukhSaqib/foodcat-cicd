@@ -103,6 +103,16 @@ body {
 .shap-step-total { display: block; font-size: 10px; }
 .shap-waterfall-row:first-child, .shap-waterfall-row:last-child { font-weight: 700; }
 
+/* Explanation comparison */
+.explanation-comparison { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.explanation-comparison h3 { margin: 0 0 8px; font-size: 18px; }
+.comparison-status { margin: 8px 0; font-size: 14px; }
+.comparison-status:empty { margin: 0; }
+.comparison-metrics { display: grid; gap: 8px; margin: 12px 0; font-size: 14px; }
+.comparison-metrics div { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.comparison-metrics dt { font-weight: 700; }
+.comparison-metrics dd { margin: 0; overflow-wrap: anywhere; }
+
 /* Delivery form */
 .delivery-form { display: grid; gap: 18px; margin-top: 18px; }
 .delivery-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -120,13 +130,13 @@ body {
 .advanced-inputs summary { cursor: pointer; font-weight: 700; }
 .advanced-inputs fieldset { margin-top: 12px; }
 .form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.form-actions button, .lime-trigger, .shap-trigger {
+.form-actions button, .lime-trigger, .shap-trigger, .comparison-trigger {
   padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--cream); color: inherit; font: inherit; font-weight: 700; cursor: pointer;
 }
 .form-actions button[type="submit"] { border-color: var(--tangerine); background: var(--tangerine); }
-.form-actions button:disabled, .lime-trigger:disabled, .shap-trigger:disabled { opacity: 0.55; cursor: default; }
-.delivery-form :focus-visible, .lime-explanation :focus-visible, .shap-explanation :focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.form-actions button:disabled, .lime-trigger:disabled, .shap-trigger:disabled, .comparison-trigger:disabled { opacity: 0.55; cursor: default; }
+.delivery-form :focus-visible, .lime-explanation :focus-visible, .shap-explanation :focus-visible, .explanation-comparison :focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 .form-status { margin: 0; font-size: 14px; }
 .form-status:empty { margin-top: -18px; }
 @media (max-width: 500px) { .form-fields { grid-template-columns: 1fr; } }
