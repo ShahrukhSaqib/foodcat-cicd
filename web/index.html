@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Food Delivery Time Prediction | Food Cat</title>
+  <title>FoodCat Delivery Operations Dashboard</title>
   <link rel="icon" href="/static/favicon.png" type="image/png">
   <link rel="stylesheet" href="/static/style.css">
 </head>
@@ -19,7 +19,11 @@
   <main>
     <div class="hero">
       <div class="wrap hero-in">
-        <h1>Food Delivery Time Prediction</h1>
+        <div>
+          <p class="demo-label">Demonstration environment</p>
+          <h1>Delivery Operations Dashboard</h1>
+          <p class="hero-description">Food Delivery Time Prediction for dispatch teams using known pickup delay and delivery conditions.</p>
+        </div>
         <picture class="hero-art">
           <source media="(max-width: 720px)" srcset="/static/logo-stacked.png" width="440" height="472">
           <img src="/static/logo-icon.png" alt="" width="480" height="444">
@@ -32,58 +36,43 @@
         <h2 id="delivery-information">Delivery Information</h2>
         <form class="delivery-form" id="delivery-form">
           <fieldset>
-            <legend>Rider details</legend>
-            <div class="form-fields">
-              <label>Rider age (years)
-                <input name="Delivery_person_Age" type="number" min="20" max="39" step="any" required>
-              </label>
-              <label>Rider rating (out of 5)
-                <input name="Delivery_person_Ratings" type="number" min="2.5" max="5" step="any" required>
-              </label>
-              <label>Vehicle condition
-                <select name="Vehicle_condition" data-numeric required>
-                  <option value="">Select a condition</option>
-                  <option value="0">0</option>
-                  <option value="1">1</option>
-                  <option value="2">2</option>
-                </select>
-              </label>
-              <label>Vehicle type
-                <select name="Type_of_vehicle" required>
-                  <option value="">Select a vehicle type</option>
-                  <option value="electric_scooter">Electric scooter</option>
-                  <option value="motorcycle">Motorcycle</option>
-                  <option value="scooter">Scooter</option>
-                </select>
-              </label>
-            </div>
+            <legend>Delivery scenario selection</legend>
+            <label class="profile-field">Demonstration order
+              <select id="scenario-profile">
+                <option value="">Custom delivery</option>
+              </select>
+            </label>
+            <p class="field-note">Load a fictional order or configure a delivery from scratch. Manually configured combinations may differ from conditions observed during model training.</p>
           </fieldset>
 
           <fieldset>
-            <legend>Location details</legend>
+            <legend>Restaurant and delivery details</legend>
             <div class="form-fields">
-              <label>Restaurant latitude (°)
-                <input name="Restaurant_latitude" type="number" min="9.957144" max="30.914057" step="any" required>
-              </label>
-              <label>Restaurant longitude (°)
-                <input name="Restaurant_longitude" type="number" min="72.768726" max="88.433452" step="any" required>
+              <label>Demonstration restaurant
+                <select id="restaurant-profile" aria-describedby="restaurant-override">
+                  <option value="">Manual restaurant inputs</option>
+                </select>
               </label>
               <label>Delivery distance (km)
-                <input name="distance_km" type="number" min="1.4650674052309467" max="20.969489380087342" step="any" required>
-              </label>
-              <label>City type
-                <select name="City" required>
-                  <option value="">Select a city type</option>
-                  <option value="Metropolitian">Metropolitan</option>
-                  <option value="Semi-Urban">Semi-urban</option>
-                  <option value="Urban">Urban</option>
-                </select>
+                <input name="distance_km" type="number" min="1.4650674052309467" max="20.969489380087342" step="any" aria-describedby="distance-note" required>
               </label>
             </div>
+            <p class="field-note" id="distance-note">Enter the Haversine great-circle distance from the restaurant to the delivery location, using an Earth radius of 6,371 km.</p>
+            <p class="profile-override" id="restaurant-override" role="status"></p>
           </fieldset>
 
           <fieldset>
-            <legend>Environmental conditions</legend>
+            <legend>Assigned delivery partner</legend>
+            <label class="profile-field">Demonstration rider
+              <select id="rider-profile" aria-describedby="rider-override">
+                <option value="">Manual rider inputs</option>
+              </select>
+            </label>
+            <p class="profile-override" id="rider-override" role="status"></p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Delivery conditions</legend>
             <div class="form-fields">
               <label>Weather
                 <select name="Weather_conditions" required>
@@ -105,19 +94,6 @@
                   <option value="Medium">Medium</option>
                 </select>
               </label>
-              <label>Festival
-                <select name="Festival" required>
-                  <option value="">Select yes or no</option>
-                  <option value="No">No</option>
-                  <option value="Yes">Yes</option>
-                </select>
-              </label>
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>Order details</legend>
-            <div class="form-fields">
               <label>Order type
                 <select name="Type_of_order" required>
                   <option value="">Select an order type</option>
@@ -127,26 +103,21 @@
                   <option value="Snack">Snack</option>
                 </select>
               </label>
-              <label>Multiple deliveries
-                <select name="multiple_deliveries" data-numeric required>
-                  <option value="">Select a count</option>
-                  <option value="0">0</option>
-                  <option value="1">1</option>
-                  <option value="2">2</option>
-                  <option value="3">3</option>
+              <label>Festival
+                <select name="Festival" required>
+                  <option value="">Select yes or no</option>
+                  <option value="No">No</option>
+                  <option value="Yes">Yes</option>
                 </select>
               </label>
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>Time details</legend>
-            <div class="form-fields">
-              <label>Order hour (24-hour clock)
-                <input name="Order_hour" type="number" min="0" max="23" step="1" required>
+              <label>Multiple deliveries
+                <input name="multiple_deliveries" type="number" min="0" max="3" step="any" required>
               </label>
-              <label>Pickup delay (minutes)
+              <label>Known pickup delay (minutes)
                 <input name="Pickup_delay" type="number" min="5" max="15" step="any" required>
+              </label>
+              <label>Order hour (24-hour clock)
+                <input name="Order_hour" type="number" min="0" max="23" step="any" required>
               </label>
               <label>Day of the week
                 <select name="Day_of_week" required>
@@ -162,6 +133,52 @@
               </label>
             </div>
           </fieldset>
+
+          <details class="advanced-inputs" id="advanced-inputs">
+            <summary>Advanced Model Inputs</summary>
+            <p class="field-note">Inspect or override profile values. For a custom delivery without profiles, fill in these fields manually.</p>
+            <fieldset>
+              <legend>Restaurant inputs</legend>
+              <div class="form-fields">
+                <label>Restaurant latitude (°)
+                  <input name="Restaurant_latitude" type="number" min="9.957144" max="30.914057" step="any" required>
+                </label>
+                <label>Restaurant longitude (°)
+                  <input name="Restaurant_longitude" type="number" min="72.768726" max="88.433452" step="any" required>
+                </label>
+                <label>City type
+                  <select name="City" required>
+                    <option value="">Select a city type</option>
+                    <option value="Metropolitian">Metropolitan</option>
+                    <option value="Semi-Urban">Semi-urban</option>
+                    <option value="Urban">Urban</option>
+                  </select>
+                </label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Rider inputs</legend>
+              <div class="form-fields">
+                <label>Rider age (years)
+                  <input name="Delivery_person_Age" type="number" min="20" max="39" step="any" required>
+                </label>
+                <label>Rider rating (out of 5)
+                  <input name="Delivery_person_Ratings" type="number" min="2.5" max="5" step="any" required>
+                </label>
+                <label>Vehicle condition
+                  <input name="Vehicle_condition" type="number" min="0" max="2" step="any" required>
+                </label>
+                <label>Vehicle type
+                  <select name="Type_of_vehicle" required>
+                    <option value="">Select a vehicle type</option>
+                    <option value="electric_scooter">Electric scooter</option>
+                    <option value="motorcycle">Motorcycle</option>
+                    <option value="scooter">Scooter</option>
+                  </select>
+                </label>
+              </div>
+            </fieldset>
+          </details>
 
           <div class="form-actions">
             <button type="submit" disabled>Predict Delivery Time</button>
@@ -188,6 +205,7 @@
       <p class="foot-version version" id="version" hidden></p>
     </div>
   </footer>
+  <script src="/static/delivery-demo.js" defer></script>
   <script src="/static/app.js" defer></script>
 </body>
 </html>

@@ -105,6 +105,7 @@ deliveryForm.addEventListener("submit", async (event) => {
 
 deliveryForm.addEventListener("input", clearPrediction);
 deliveryForm.addEventListener("reset", clearPrediction);
+setupDeliveryDemo(deliveryForm, clearPrediction);
 predictButton.disabled = false;
 
 loadVersion();
