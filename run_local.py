@@ -9,7 +9,7 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Run the Food Cat gateway.")
     parser.add_argument("--host", default=gateway.DEFAULT_HOST, help="address the gateway listens on")
     parser.add_argument("--port", type=int, default=gateway.DEFAULT_PORT, help="port the gateway listens on")
-    parser.add_argument("--data-dir", help="legacy option accepted for the existing systemd unit")
+    parser.add_argument("--data-dir", help="deprecated compatibility option (ignored)")
     return parser.parse_args(argv)
 
 
