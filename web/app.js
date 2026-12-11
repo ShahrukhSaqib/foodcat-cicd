@@ -26,7 +26,7 @@ const state = {
   token: null,
   user: null,
   authMode: "login",
-  tab: "home",          // home, restaurants (the same page, scrolled to the restaurants), orders or system
+  tab: "home",          // home, restaurants (scrolled to the menu), orders, system or auth
   search: "",
   cuisine: "All",
   menu: null,
@@ -170,6 +170,11 @@ function keepFocus(redraw) {
 
 // ---------------------------------------------------------------- sign in
 
+function openAuth() {
+  state.authMode = "login";
+  go("auth");
+}
+
 function drawAuth() {
   const signup = state.authMode === "signup";
   const form = h("form", { onsubmit: submitAuth, novalidate: "" },
@@ -196,6 +201,7 @@ function drawAuth() {
         h("button", { type: "button", "aria-pressed": String(!signup), onclick: () => { state.authMode = "login"; render(); } }, "Log in"),
         h("button", { type: "button", "aria-pressed": String(signup), onclick: () => { state.authMode = "signup"; render(); } }, "Sign up")),
       form,
+      h("button", { class: "btn secondary wide", type: "button", onclick: () => go("home") }, "Back to menu"),
       h("p", { class: "hint" }, "This is a student demo. Use any email, it is never sent anywhere."),
       h("p", { class: "version" }, versionText())));
 }
@@ -235,14 +241,16 @@ function goCart() {
 }
 
 function pagesFor(role) {
-  return role === "rider"
-    ? [["home", "Deliveries"], ["system", "System"]]
-    : [["home", "Home"], ["restaurants", "Restaurants"], ["orders", "My Orders"], ["system", "System"]];
+  if (role === "rider") return [["home", "Deliveries"], ["system", "System"]];
+  const pages = [["home", "Home"], ["restaurants", "Restaurants"]];
+  if (role === "customer") pages.push(["orders", "My Orders"], ["system", "System"]);
+  return pages;
 }
 
 function drawShell() {
-  const isRider = state.user.role === "rider";
-  const pages = pagesFor(state.user.role);
+  const user = state.user;
+  const isRider = user?.role === "rider";
+  const pages = pagesFor(user?.role);
 
   const bar = h("header", { class: "bar" }, h("div", { class: "wrap bar-row" },
     h("button", { class: "brand", type: "button", "aria-label": "The Food Cat, back to the start page", onclick: () => go("home") },
@@ -252,8 +260,10 @@ function drawShell() {
     }, label))),
     h("div", { class: "who" },
       !isRider && h("button", { id: "cart-btn", class: "btn cart", type: "button", onclick: goCart }),
-      h("span", { class: "who-name" }, state.user.name + " (" + state.user.role + ")"),
-      h("button", { class: "btn secondary small", type: "button", onclick: () => logout("You are logged out.") }, "Log out"))));
+      user && h("span", { class: "who-name" }, user.name + " (" + user.role + ")"),
+      user
+        ? h("button", { class: "btn secondary small", type: "button", onclick: () => logout("You are logged out.") }, "Log out")
+        : h("button", { class: "btn secondary small", type: "button", onclick: openAuth }, "Log in"))));
 
   let body;
   if (viewOf() === "system") body = systemView();
@@ -297,14 +307,15 @@ function updateCart() {
 function drawAll() {
   const view = viewOf();
   if (view === "system") return drawMonitor();
-  if (state.user.role === "rider") { drawRider(); drawJobs(); drawAlerts(); return; }
+  if (state.user?.role === "rider") { drawRider(); drawJobs(); drawAlerts(); return; }
   if (view === "orders") { drawOrders(); drawAlerts(); return; }
   drawMenu(); drawBasket();
 }
 
 function render() {
-  $("app").replaceChildren(state.user ? drawShell() : drawAuth());
-  if (!state.user) { window.scrollTo(0, 0); return; }
+  const showAuth = state.tab === "auth";
+  $("app").replaceChildren(showAuth ? drawAuth() : drawShell());
+  if (showAuth) { window.scrollTo(0, 0); return; }
   drawAll();
   updateCart();
   poll(true);
@@ -434,13 +445,15 @@ function drawBasket() {
       h("select", { id: "card", onchange: (e) => { state.card = e.target.value; } },
         h("option", { value: "tok_visa", selected: state.card === "tok_visa" }, "Visa ending 4242 (works)"),
         h("option", { value: "tok_decline", selected: state.card === "tok_decline" }, "A card that gets declined"))),
-    h("button", { id: "place", class: "btn wide", type: "button", disabled: !ready, onclick: placeOrder }, "Place order"),
+    h("button", { id: "place", class: "btn wide", type: "button", disabled: !ready, onclick: placeOrder },
+      state.user ? "Place order" : "Log in to place order"),
     lines.length ? h("button", { class: "btn secondary wide", type: "button", onclick: clearCart }, "Clear cart") : null);
 }
 
 async function placeOrder() {
   const { restaurant, lines } = basketLines();
   if (!restaurant || !lines.length || !state.address.trim()) return;
+  if (!state.user) return openAuth();
   const reply = await api("POST", "/order/orders", {
     restaurant_id: restaurant.id,
     items: lines.map((l) => ({ item_id: l.item.id, qty: l.qty })),
@@ -618,7 +631,11 @@ function drawMonitor() {
 
 let polling = false;
 async function poll(first) {
-  if (!state.user || polling || (document.hidden && !first)) return;
+  if (!state.user) {
+    if (first && !state.menu) await loadMenu();
+    return;
+  }
+  if (polling || (document.hidden && !first)) return;
   polling = true;
   try {
     if (viewOf() === "system") {
