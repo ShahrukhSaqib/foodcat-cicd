@@ -9,33 +9,47 @@ a small build-info.json that says which version, build and commit it is. Tests, 
 data stay out. Every Python file is compiled first, so code that cannot even start never reaches S3.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
+import tempfile
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-INCLUDE = ["foodcat", "web", "deploy", "run_local.py", "requirements.txt", "VERSION"]
-SKIP_DIRS = {"__pycache__"}
-SKIP_SUFFIXES = {".pyc", ".db", ".db-wal", ".db-shm", ".zip"}
+ARTIFACT_SHA256 = {
+    "ml_artifacts/feature_information.joblib": "f55b53f23bbd4027093fa223dbfab34a2e531f44d12fd6237620a788f891539c",
+    "ml_artifacts/final_model.joblib": "ea3c34f94f6b9da26785359efef7e385dced1bc8f726c9bc2a2f97c58a338ef3",
+    "ml_artifacts/lime_artifacts.joblib": "0ac57748d20b7475bde851f9c8d6b8091cc76e8249b65867319f7bdefe1fc89b",
+    "ml_artifacts/shap_artifacts.joblib": "1fee1ae772975d29c3c4dcca35bb9ee989d5ad71663f984529aaa00085652f04",
+}
+INCLUDE = (
+    "VERSION", "requirements.txt", "run_local.py",
+    "foodcat/__init__.py", "foodcat/version.py", "foodcat/gateway.py", "foodcat/inference.py",
+    "foodcat/lime_explanation.py", "foodcat/shap_explanation.py", "foodcat/explanation_comparison.py",
+    "web/index.html", "web/style.css", "web/app.js", "web/delivery-demo.js", "web/lime-view.js",
+    "web/shap-view.js", "web/comparison-view.js", "web/favicon.png", "web/logo.png",
+    "web/logo-icon.png", "web/logo-stacked.png",
+    "deploy/build.py", "deploy/install_build.sh", "deploy/pull_latest_build.sh", "deploy/foodcat.service",
+    "deploy/smoke.py", *ARTIFACT_SHA256,
+)
 
 
 def files_to_pack(root=ROOT):
     """Every file that goes into the zip, in a fixed order."""
-    root = Path(root)
+    root = Path(root).resolve()
     for entry in INCLUDE:
         path = root / entry
-        if path.is_file():
-            yield path
-        elif path.is_dir():
-            for item in sorted(path.rglob("*")):
-                parts = set(item.relative_to(root).parts)
-                if item.is_file() and not parts & SKIP_DIRS and item.suffix not in SKIP_SUFFIXES:
-                    yield item
-        else:
-            raise SystemExit("Build stopped: %s is missing." % entry)
+        if not path.is_file() or path.resolve() != path:
+            raise SystemExit("Build stopped: %s must be a regular file in the release tree." % entry)
+        yield path
+
+
+def verify_artifact(data, name):
+    if hashlib.sha256(data).hexdigest() != ARTIFACT_SHA256[name]:
+        raise SystemExit("Build stopped: SHA-256 mismatch for %s." % name)
 
 
 def check_python(files):
@@ -50,7 +64,7 @@ def check_python(files):
 
 def build(out_dir="dist", build_number="local", commit="", root=ROOT, now=None):
     """Make the zip and return (path of the zip, build information)."""
-    root = Path(root)
+    root = Path(root).resolve()
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
     if not re.fullmatch(r"\d+(\.\d+){1,2}", version):
         raise SystemExit("Build stopped: VERSION must look like 1.0 or 1.0.1, not %r." % version)
@@ -63,6 +77,8 @@ def build(out_dir="dist", build_number="local", commit="", root=ROOT, now=None):
 
     files = list(files_to_pack(root))
     check_python(files)
+    for artifact in ARTIFACT_SHA256:
+        verify_artifact((root / artifact).read_bytes(), artifact)
 
     name = "build-v%s-%s" % (version, build_number)
     info = {
@@ -75,10 +91,20 @@ def build(out_dir="dist", build_number="local", commit="", root=ROOT, now=None):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     target = out / (name + ".zip")
-    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
-        for path in files:
-            archive.write(path, path.relative_to(root).as_posix())  # forward slashes, even on Windows
-        archive.writestr("build-info.json", json.dumps(info, indent=2) + "\n")
+    with tempfile.TemporaryDirectory(dir=out) as staging:
+        candidate = Path(staging) / target.name
+        with zipfile.ZipFile(candidate, "w", zipfile.ZIP_DEFLATED) as archive:
+            for path in files:
+                archive.write(path, path.relative_to(root).as_posix())  # forward slashes, even on Windows
+            archive.writestr("build-info.json", json.dumps(info, indent=2) + "\n")
+        with zipfile.ZipFile(candidate) as archive:
+            bad_entry = archive.testzip()
+            if bad_entry is not None:
+                raise SystemExit("Build stopped: ZIP integrity check failed for %s." % bad_entry)
+            for artifact in ARTIFACT_SHA256:
+                verify_artifact(archive.read(artifact), artifact)
+                verify_artifact((root / artifact).read_bytes(), artifact)
+        candidate.replace(target)
     return target, info
 
 

@@ -1,5 +1,6 @@
 """Tests for the CI/CD part: the version that the live site shows, the build zip, the launcher
 settings that the AWS server uses, and the files that the server installs."""
+import hashlib
 import json
 import re
 import shlex
@@ -14,6 +15,7 @@ import pytest
 
 import run_local
 from deploy import build as builder
+from foodcat.gateway import create_app
 from foodcat.version import build_info, read_version
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,11 +29,14 @@ def small_project(root, version="2.5"):
     (root / "VERSION").write_text(version + "\n", encoding="utf-8")
     (root / "requirements.txt").write_text("Flask\n", encoding="utf-8")
     (root / "run_local.py").write_text("print('hi')\n", encoding="utf-8")
-    for folder in ("foodcat", "web", "deploy"):
-        (root / folder).mkdir()
-    (root / "foodcat" / "app.py").write_text("x = 1\n", encoding="utf-8")
-    (root / "web" / "app.js").write_text("// page\n", encoding="utf-8")
-    (root / "deploy" / "install_build.sh").write_text("echo hi\n", encoding="utf-8")
+    for name in builder.INCLUDE:
+        path = root / name
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if name in builder.ARTIFACT_SHA256:
+                shutil.copyfile(ROOT / name, path)
+            else:
+                path.write_text("", encoding="utf-8")
     return root
 
 
@@ -58,8 +63,8 @@ def test_a_broken_build_file_or_a_missing_version_does_not_stop_the_site(tmp_pat
     assert build_info(tmp_path)["version"] == "unknown" and build_info(tmp_path)["build"] == "local"
 
 
-def test_the_gateway_tells_everybody_which_build_is_live(stack):
-    reply = stack.client.get("/api/version")  # no login needed
+def test_the_gateway_tells_everybody_which_build_is_live():
+    reply = create_app().test_client().get("/api/version")
     assert reply.status_code == 200
     assert set(reply.get_json()) == {"version", "build", "commit", "built_at", "build_name"}
     assert reply.get_json()["version"] == read_version()
@@ -67,9 +72,10 @@ def test_the_gateway_tells_everybody_which_build_is_live(stack):
 
 
 def test_the_page_prints_the_live_version_as_plain_text():
+    page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     script = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
-    assert 'api("GET", "/version")' in script and "line.textContent = versionText()" in script
-    assert script.count('class: "version"') + script.count('class: "foot-version version"') == 2
+    assert 'id="version"' in page
+    assert 'fetch("/api/version")' in script and "document.createTextNode(versionText(version))" in script
     assert ".foot-version" in (ROOT / "web" / "style.css").read_text(encoding="utf-8")
 
 
@@ -82,31 +88,46 @@ def test_the_build_zip_holds_what_the_server_needs_and_nothing_else(tmp_path):
     with zipfile.ZipFile(target) as archive:
         names = archive.namelist()
         packed_info = json.loads(archive.read("build-info.json"))
+        assert archive.testzip() is None
+        for artifact, expected in builder.ARTIFACT_SHA256.items():
+            assert hashlib.sha256(archive.read(artifact)).hexdigest() == expected
     for needed in ("run_local.py", "requirements.txt", "VERSION", "build-info.json", "foodcat/gateway.py",
                    "foodcat/version.py", "web/index.html", "web/app.js", "deploy/install_build.sh",
                    "deploy/pull_latest_build.sh", "deploy/foodcat.service"):
         assert needed in names, needed
-    for name in names:
-        assert not name.startswith(("tests/", ".github/", "data/", ".git", "dist/")), name
-        assert "__pycache__" not in name and not name.endswith((".pyc", ".db", ".zip")) and "\\" not in name, name
+    assert names == [*builder.INCLUDE, "build-info.json"]
     assert packed_info == info == {"version": version, "build": "7", "commit": "0123456",
                                    "built_at": "2026-11-22T10:00:00Z", "build_name": "build-v%s-7" % version}
 
 
-def test_the_build_leaves_out_caches_and_database_files(tmp_path):
+def test_the_build_leaves_out_private_and_generated_files(tmp_path):
     root = small_project(tmp_path / "project")
-    (root / "foodcat" / "__pycache__").mkdir()
-    (root / "foodcat" / "__pycache__" / "app.cpython-312.pyc").write_bytes(b"\0")
-    (root / "foodcat" / "orders.db").write_bytes(b"\0")
+    private = [
+        "foodcat/__pycache__/app.pyc", "foodcat/orders.db", "reference/notebook.ipynb",
+        "web/private-debug.json", "web/.env", ".env", ".venv/pyvenv.cfg",
+        "data/foodcat-held-out-verification.json", "ml_artifacts/training.csv",
+    ]
+    for name in private:
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"not for the release")
     target, _ = builder.build(tmp_path / "out", "3", root=root)
     with zipfile.ZipFile(target) as archive:
-        assert sorted(archive.namelist()) == ["VERSION", "build-info.json", "deploy/install_build.sh", "foodcat/app.py",
-                                              "requirements.txt", "run_local.py", "web/app.js"]
+        assert archive.namelist() == [*builder.INCLUDE, "build-info.json"]
+        assert set(private).isdisjoint(archive.namelist())
+
+
+def test_the_build_rejects_a_modified_artifact(tmp_path):
+    root = small_project(tmp_path / "project")
+    (root / "ml_artifacts" / "final_model.joblib").write_bytes(b"unexpected contents")
+    with pytest.raises(SystemExit, match="SHA-256 mismatch for ml_artifacts/final_model.joblib"):
+        builder.build(tmp_path / "out", "3", root=root)
+    assert not (tmp_path / "out").exists()
 
 
 def test_code_that_does_not_compile_never_reaches_s3(tmp_path):
     root = small_project(tmp_path / "project")
-    (root / "foodcat" / "broken.py").write_text("def broken(:\n", encoding="utf-8")
+    (root / "foodcat" / "gateway.py").write_text("def broken(:\n", encoding="utf-8")
     with pytest.raises(SystemExit, match="does not compile"):
         builder.build(tmp_path / "out", "3", root=root)
     assert not (tmp_path / "out").exists() or not list((tmp_path / "out").iterdir())
@@ -137,13 +158,16 @@ def test_the_build_tells_github_actions_the_names_it_used(tmp_path, monkeypatch,
 
 def test_the_launcher_stays_on_this_computer_unless_told_otherwise():
     args = run_local.parse_args([])
-    assert (args.host, args.port, Path(args.data_dir)) == ("127.0.0.1", 8000, ROOT / "data")
+    assert (args.host, args.port, args.data_dir) == ("127.0.0.1", 8000, None)
 
 
-def test_only_the_gateway_moves_to_the_public_port():
-    programs = run_local.programs_for(80)
-    assert programs[0] == ("gateway", 80, "gateway")
-    assert programs[1:] == run_local.PROGRAMS[1:]  # the services behind it keep their private ports
+def test_launcher_runs_only_the_gateway_with_existing_service_arguments(monkeypatch):
+    calls = []
+    monkeypatch.setattr(sys, "argv", ["run_local.py", "--host", "0.0.0.0", "--port", "80",
+                                      "--data-dir", "/var/lib/foodcat"])
+    monkeypatch.setattr(run_local.gateway, "main", lambda **kwargs: calls.append(kwargs))
+    run_local.main()
+    assert calls == [{"host": "0.0.0.0", "port": 80}]
 
 
 def test_the_service_file_and_the_launcher_agree():
@@ -153,7 +177,7 @@ def test_the_service_file_and_the_launcher_agree():
     command = shlex.split(re.search(r"^ExecStart=(.+)$", unit, re.M).group(1))
     assert command[:2] == ["/opt/foodcat/current/.venv/bin/python", "run_local.py"]
     args = run_local.parse_args(command[2:])
-    assert (args.host, args.port, args.data_dir, args.fresh) == ("0.0.0.0", 80, "/var/lib/foodcat", False)
+    assert (args.host, args.port, args.data_dir) == ("0.0.0.0", 80, "/var/lib/foodcat")
 
 
 def test_the_pipeline_fills_in_both_settings_of_the_pull_script():
@@ -167,6 +191,12 @@ def test_the_health_check_reads_the_same_name_that_the_build_writes():
     script = (DEPLOY / "install_build.sh").read_text(encoding="utf-8")
     assert "CHECK_URL=http://127.0.0.1/api/version" in script and '["build_name"]' in script
     assert '.get("build_name")' in script
+
+
+def test_install_verifies_candidate_before_switching_production():
+    script = (DEPLOY / "install_build.sh").read_text(encoding="utf-8")
+    preflight = script.index('"$DEST/.venv/bin/python" -B "$DEST/deploy/smoke.py"')
+    assert preflight < script.index('ln -sfn "$DEST" "$APP/current"')
 
 
 @pytest.mark.skipif(sys.platform == "win32" or shutil.which("bash") is None, reason="needs a Linux shell")

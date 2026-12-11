@@ -47,6 +47,8 @@ cp -r "$SRC" "$DEST"
 "$PYTHON" -m venv "$DEST/.venv"
 "$DEST/.venv/bin/pip" install --quiet --disable-pip-version-check --no-input -r "$DEST/requirements.txt"
 "$DEST/.venv/bin/python" -m compileall -q "$DEST/foodcat" "$DEST/run_local.py" >/dev/null
+say "Checking the candidate release and its installed dependencies"
+"$DEST/.venv/bin/python" -B "$DEST/deploy/smoke.py"
 chown -R root:root "$DEST"
 chmod -R go-w "$DEST"
 
