@@ -19,4 +19,34 @@ async function loadVersion() {
   }
 }
 
+function readDeliveryFeatures(form) {
+  const features = Object.fromEntries(new FormData(form));
+  for (const field of form.querySelectorAll('input[type="number"], select[data-numeric]')) {
+    features[field.name] = Number(field.value);
+  }
+  return features;
+}
+
+const deliveryForm = document.getElementById("delivery-form");
+const formStatus = document.getElementById("delivery-form-status");
+
+deliveryForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const features = readDeliveryFeatures(deliveryForm);
+  const hasInvalidNumber = Object.values(features).some(
+    (value) => typeof value === "number" && !Number.isFinite(value),
+  );
+  formStatus.textContent = hasInvalidNumber
+    ? "Enter valid numbers for the numerical fields."
+    : "Delivery details validated.";
+});
+
+function clearFormStatus() {
+  formStatus.textContent = "";
+}
+
+deliveryForm.addEventListener("input", clearFormStatus);
+deliveryForm.addEventListener("reset", clearFormStatus);
+deliveryForm.querySelector('button[type="submit"]').disabled = false;
+
 loadVersion();
