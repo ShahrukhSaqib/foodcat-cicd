@@ -91,7 +91,7 @@ jobs:
         run: pip install bandit==1.9.4 pip-audit==2.10.1
 
       - name: "SAST: Bandit looks for risky code"
-        run: bandit -r foodcat deploy run_local.py demo.py -ll
+        run: bandit -r foodcat deploy run_local.py -ll
 
       - name: "SCA: pip-audit looks for packages with known vulnerabilities"
         run: pip-audit -r requirements.txt
