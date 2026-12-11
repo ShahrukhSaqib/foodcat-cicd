@@ -3,14 +3,289 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Food Cat</title>
+  <title>FoodCat Delivery Operations Dashboard</title>
   <link rel="icon" href="/static/favicon.png" type="image/png">
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
-  <div id="notice" class="notice" role="status" aria-live="polite"></div>
-  <div id="app"></div>
-  <noscript>Food Cat needs JavaScript to run in the browser.</noscript>
-  <script src="/static/app.js"></script>
+<body class="page">
+  <header class="bar">
+    <div class="wrap bar-row">
+      <div class="brand">
+        <img src="/static/logo.png" alt="The Food Cat" width="163" height="48">
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="wrap hero-in">
+        <div>
+          <p class="demo-label">Delivery time estimates</p>
+          <h1>Delivery Operations Dashboard</h1>
+          <p class="hero-description">Food Delivery Time Prediction for dispatch teams using known pickup delay and delivery conditions.</p>
+        </div>
+        <picture class="hero-art">
+          <source media="(max-width: 720px)" srcset="/static/logo-stacked.png" width="440" height="472">
+          <img src="/static/logo-icon.png" alt="" width="480" height="444">
+        </picture>
+      </div>
+    </div>
+
+    <div class="wrap grid">
+      <section class="card" aria-labelledby="delivery-information">
+        <h2 id="delivery-information">Delivery Information</h2>
+        <form class="delivery-form" id="delivery-form">
+          <fieldset>
+            <legend>Delivery scenario selection</legend>
+            <label class="profile-field">Example order
+              <select id="scenario-profile">
+                <option value="">Custom delivery</option>
+              </select>
+            </label>
+            <p class="field-note">Load a fictional order or configure a delivery from scratch. Manually configured combinations may differ from conditions observed during model training.</p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Restaurant and delivery details</legend>
+            <div class="form-fields">
+              <label>Example restaurant
+                <select id="restaurant-profile" aria-describedby="restaurant-override">
+                  <option value="">Manual restaurant inputs</option>
+                </select>
+              </label>
+              <label>Delivery distance (km)
+                <input name="distance_km" type="number" min="1.4650674052309467" max="20.969489380087342" step="any" aria-describedby="distance-note" required>
+              </label>
+            </div>
+            <p class="field-note" id="distance-note">Enter the Haversine great-circle distance from the restaurant to the delivery location, using an Earth radius of 6,371 km.</p>
+            <p class="profile-override" id="restaurant-override" role="status"></p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Assigned delivery partner</legend>
+            <label class="profile-field">Example rider
+              <select id="rider-profile" aria-describedby="rider-override">
+                <option value="">Manual rider inputs</option>
+              </select>
+            </label>
+            <p class="profile-override" id="rider-override" role="status"></p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Delivery conditions</legend>
+            <div class="form-fields">
+              <label>Weather
+                <select name="Weather_conditions" required>
+                  <option value="">Select the weather</option>
+                  <option value="Cloudy">Cloudy</option>
+                  <option value="Fog">Fog</option>
+                  <option value="Sandstorms">Sandstorms</option>
+                  <option value="Stormy">Stormy</option>
+                  <option value="Sunny">Sunny</option>
+                  <option value="Windy">Windy</option>
+                </select>
+              </label>
+              <label>Road traffic
+                <select name="Road_traffic_density" required>
+                  <option value="">Select traffic density</option>
+                  <option value="High">High</option>
+                  <option value="Jam">Jam</option>
+                  <option value="Low">Low</option>
+                  <option value="Medium">Medium</option>
+                </select>
+              </label>
+              <label>Order type
+                <select name="Type_of_order" required>
+                  <option value="">Select an order type</option>
+                  <option value="Buffet">Buffet</option>
+                  <option value="Drinks">Drinks</option>
+                  <option value="Meal">Meal</option>
+                  <option value="Snack">Snack</option>
+                </select>
+              </label>
+              <label>Festival
+                <select name="Festival" required>
+                  <option value="">Select yes or no</option>
+                  <option value="No">No</option>
+                  <option value="Yes">Yes</option>
+                </select>
+              </label>
+              <label>Multiple deliveries
+                <input name="multiple_deliveries" type="number" min="0" max="3" step="any" required>
+              </label>
+              <label>Known pickup delay (minutes)
+                <input name="Pickup_delay" type="number" min="5" max="15" step="any" required>
+              </label>
+              <label>Order hour (24-hour clock)
+                <input name="Order_hour" type="number" min="0" max="23" step="any" required>
+              </label>
+              <label>Day of the week
+                <select name="Day_of_week" required>
+                  <option value="">Select a day</option>
+                  <option value="Monday">Monday</option>
+                  <option value="Tuesday">Tuesday</option>
+                  <option value="Wednesday">Wednesday</option>
+                  <option value="Thursday">Thursday</option>
+                  <option value="Friday">Friday</option>
+                  <option value="Saturday">Saturday</option>
+                  <option value="Sunday">Sunday</option>
+                </select>
+              </label>
+            </div>
+          </fieldset>
+
+          <details class="advanced-inputs" id="advanced-inputs">
+            <summary>Advanced Model Inputs</summary>
+            <p class="field-note">Inspect or override profile values. For a custom delivery without profiles, fill in these fields manually.</p>
+            <fieldset>
+              <legend>Restaurant inputs</legend>
+              <div class="form-fields">
+                <label>Restaurant latitude (°)
+                  <input name="Restaurant_latitude" type="number" min="9.957144" max="30.914057" step="any" required>
+                </label>
+                <label>Restaurant longitude (°)
+                  <input name="Restaurant_longitude" type="number" min="72.768726" max="88.433452" step="any" required>
+                </label>
+                <label>City type
+                  <select name="City" required>
+                    <option value="">Select a city type</option>
+                    <option value="Metropolitian">Metropolitan</option>
+                    <option value="Semi-Urban">Semi-urban</option>
+                    <option value="Urban">Urban</option>
+                  </select>
+                </label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Rider inputs</legend>
+              <div class="form-fields">
+                <label>Rider age (years)
+                  <input name="Delivery_person_Age" type="number" min="20" max="39" step="any" required>
+                </label>
+                <label>Rider rating (out of 5)
+                  <input name="Delivery_person_Ratings" type="number" min="2.5" max="5" step="any" required>
+                </label>
+                <label>Vehicle condition
+                  <input name="Vehicle_condition" type="number" min="0" max="2" step="any" required>
+                </label>
+                <label>Vehicle type
+                  <select name="Type_of_vehicle" required>
+                    <option value="">Select a vehicle type</option>
+                    <option value="electric_scooter">Electric scooter</option>
+                    <option value="motorcycle">Motorcycle</option>
+                    <option value="scooter">Scooter</option>
+                  </select>
+                </label>
+              </div>
+            </fieldset>
+          </details>
+
+          <div class="form-actions">
+            <button type="submit" disabled>Predict Delivery Time</button>
+            <button type="reset">Reset</button>
+          </div>
+          <p id="delivery-form-status" class="form-status" role="status"></p>
+        </form>
+      </section>
+      <section class="card" aria-labelledby="prediction-results">
+        <h2 id="prediction-results">Prediction Results</h2>
+        <div role="status">
+          <div id="prediction-result" hidden>
+            <p class="prediction-time" id="prediction-time"></p>
+            <p class="prediction-model" id="prediction-model"></p>
+          </div>
+        </div>
+        <section class="lime-explanation" id="lime-explanation" aria-labelledby="lime-heading" hidden>
+          <h3 id="lime-heading">LIME Explanation</h3>
+          <button class="lime-trigger" id="explain-lime" type="button">Explain with LIME</button>
+          <p class="lime-status" id="lime-status" role="status"></p>
+          <div id="lime-result" hidden>
+            <dl class="lime-metrics">
+              <div><dt>LightGBM black-box prediction</dt><dd id="lime-black-box"></dd></div>
+              <div><dt>Local surrogate prediction</dt><dd id="lime-surrogate"></dd></div>
+              <div><dt>Weighted local R²</dt><dd id="lime-fidelity"></dd></div>
+            </dl>
+            <p class="field-note" id="lime-fidelity-label"></p>
+            <p class="field-note">Low fidelity limits confidence in the explanation. Fidelity is poor when R² ≤ 0.50, moderate when 0.50 &lt; R² &lt; 0.70, and good or excellent when R² ≥ 0.70.</p>
+
+            <figure class="lime-figure">
+              <figcaption>Local surrogate model coefficients</figcaption>
+              <p class="field-note">Numerical coefficients use standardized inputs. Categorical inputs are coded 1 when the perturbed value matches the original observation and 0 otherwise. Signs describe the fitted relationship in that representation.</p>
+              <div class="lime-chart-key" aria-hidden="true"><span>← Negative</span><span>Positive →</span></div>
+              <ul class="lime-chart" id="lime-chart"></ul>
+            </figure>
+
+            <details class="lime-coefficient-details">
+              <summary>View all 16 coefficients in model order</summary>
+              <table class="lime-table">
+                <thead><tr><th scope="col">Original feature name</th><th scope="col">Coefficient</th></tr></thead>
+                <tbody id="lime-coefficient-rows"></tbody>
+              </table>
+            </details>
+          </div>
+        </section>
+        <section class="shap-explanation" id="shap-explanation" aria-labelledby="shap-heading" hidden>
+          <h3 id="shap-heading">SHAP Explanation</h3>
+          <button class="shap-trigger" id="explain-shap" type="button">Explain with SHAP</button>
+          <p class="shap-status" id="shap-status" role="status"></p>
+          <div id="shap-result" hidden>
+            <dl class="shap-metrics">
+              <div><dt>Background baseline</dt><dd id="shap-baseline"></dd></div>
+              <div><dt>LightGBM prediction</dt><dd id="shap-black-box"></dd></div>
+              <div><dt>Reconstructed prediction</dt><dd id="shap-reconstructed"></dd></div>
+              <div><dt>Reconstruction error</dt><dd id="shap-error"></dd></div>
+            </dl>
+            <figure class="shap-figure">
+              <figcaption>SHAP contributions in minutes</figcaption>
+              <p class="field-note">The waterfall adds each model attribution to the background baseline to reconstruct the delivery-time prediction.</p>
+              <div class="shap-axis" aria-hidden="true">
+                <span>Cumulative minutes</span>
+                <span class="shap-axis-range"><span id="shap-axis-min"></span><span id="shap-axis-max"></span></span>
+              </div>
+              <ol class="shap-waterfall" id="shap-waterfall"></ol>
+            </figure>
+            <details class="shap-value-details">
+              <summary>View all 16 SHAP values in model order</summary>
+              <table class="shap-table">
+                <thead><tr><th scope="col">Original feature name</th><th scope="col">Contribution (min)</th></tr></thead>
+                <tbody id="shap-value-rows"></tbody>
+              </table>
+            </details>
+          </div>
+        </section>
+        <section class="explanation-comparison" id="explanation-comparison" aria-labelledby="comparison-heading" hidden>
+          <h3 id="comparison-heading">Explanation Comparison</h3>
+          <button class="comparison-trigger" id="compare-explanations" type="button" disabled>Compare LIME and SHAP</button>
+          <p class="comparison-status" id="comparison-status" role="status"></p>
+          <div id="comparison-result" hidden>
+            <p class="field-note">The comparison checks that the delivery inputs supplied with both explanations match, then calculates agreement from the explanation values as provided.</p>
+            <dl class="comparison-metrics">
+              <div><dt>LIME top three</dt><dd id="comparison-lime-top"></dd></div>
+              <div><dt>SHAP top three</dt><dd id="comparison-shap-top"></dd></div>
+              <div><dt>Shared features</dt><dd id="comparison-shared"></dd></div>
+              <div><dt>Feature agreement</dt><dd id="comparison-feature-agreement"></dd></div>
+              <div><dt>Comparable features for directional agreement</dt><dd id="comparison-comparable"></dd></div>
+              <div><dt>Directional agreement</dt><dd id="comparison-directional-agreement"></dd></div>
+            </dl>
+            <p class="field-note">LIME coefficients and SHAP contributions are ranked separately by absolute magnitude. Feature agreement is the number of shared top-three features divided by three.</p>
+            <p class="field-note">Directional agreement is the fraction of comparable features with matching signs. A comparable feature is shared and categorical, has both matching and different values in the SHAP background, and has magnitudes greater than 10⁻¹⁰ in both explanations. N/A means the comparison has no eligible features.</p>
+            <p class="field-note">LIME coefficients describe the local surrogate. SHAP contributions attribute the model prediction relative to its background baseline. Agreement measures overlap and sign alignment between the explanations.</p>
+          </div>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap foot-row">
+      <div class="foot-brand">The Food Cat</div>
+      <p class="foot-version version" id="version" hidden></p>
+    </div>
+  </footer>
+  <script src="/static/delivery-demo.js" defer></script>
+  <script src="/static/lime-view.js" defer></script>
+  <script src="/static/shap-view.js" defer></script>
+  <script src="/static/comparison-view.js" defer></script>
+  <script src="/static/app.js" defer></script>
 </body>
 </html>
