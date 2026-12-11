@@ -159,8 +159,7 @@ For development checks, install `requirements-dev.txt` and run `python -m pytest
 ## Contributors and references
 
 **Shahrukh Saqib** — project author.
+**Muhammad Hamza** — project contributor.
 
 - [Zomato Delivery Operations Analytics Dataset](https://www.kaggle.com/datasets/saurabhbadole/zomato-delivery-operations-analytics-dataset)
-- Ke et al. (2017). [LightGBM: A Highly Efficient Gradient Boosting Decision Tree](https://papers.nips.cc/paper_files/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html)
-- Ribeiro, Singh, and Guestrin (2016). [“Why Should I Trust You?”: Explaining the Predictions of Any Classifier](https://arxiv.org/abs/1602.04938)
-- Lundberg and Lee (2017). [A Unified Approach to Interpreting Model Predictions](https://papers.nips.cc/paper_files/paper/2017/hash/8a20a8621978632d76c43dfd28b67767-Abstract.html)
+- Haider, S. Machine Learning — Course Notes. Institute of Business Administration (IBA), Karachi. Chapters 19 and 20. (https://sajjadhaider.iba.edu.pk/ml/)
