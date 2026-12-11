@@ -4,6 +4,7 @@ import math
 import os
 from pathlib import Path
 from threading import Lock
+from time import monotonic
 
 from flask import Flask, jsonify, request, send_from_directory
 from werkzeug.exceptions import BadRequest, HTTPException
@@ -14,6 +15,7 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
 _SHAP_LOCK = Lock()
+_NEXT_SHAP_START = None
 
 
 def _read_delivery_features():
@@ -31,6 +33,8 @@ def _read_delivery_features():
 
 def create_app():
     app = Flask("gateway", static_folder=str(WEB_DIR), static_url_path="/static")
+    app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
+    shap_interval = int(os.environ.get("FOODCAT_SHAP_INTERVAL_SECONDS", "0"))
     instance = os.environ.get("INSTANCE_NAME", "gateway")
     running = build_info()
 
@@ -116,6 +120,7 @@ def create_app():
 
     @app.post("/api/explain/shap")
     def explain_delivery_shap():
+        global _NEXT_SHAP_START
         try:
             features = _read_delivery_features()
         except BadRequest as error:
@@ -133,6 +138,14 @@ def create_app():
             return jsonify(error="Another SHAP explanation is in progress. Please try again shortly."), 503
 
         try:
+            if shap_interval > 0:
+                now = monotonic()
+                retry_after = math.ceil(_NEXT_SHAP_START - now) if _NEXT_SHAP_START is not None else 0
+                if retry_after > 0:
+                    response = jsonify(error=f"SHAP is rate limited. Please try again in {retry_after} seconds.")
+                    response.headers["Retry-After"] = str(retry_after)
+                    return response, 429
+                _NEXT_SHAP_START = now + shap_interval
             from .shap_explanation import explain_shap
 
             result = explain_shap(validated)

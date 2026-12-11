@@ -33,7 +33,7 @@ INCLUDE = (
     "web/shap-view.js", "web/comparison-view.js", "web/favicon.png", "web/logo.png",
     "web/logo-icon.png", "web/logo-stacked.png",
     "deploy/build.py", "deploy/install_build.sh", "deploy/pull_latest_build.sh", "deploy/foodcat.service",
-    "deploy/smoke.py", *ARTIFACT_SHA256,
+    "deploy/smoke.py", "deploy/gunicorn.conf.py", *ARTIFACT_SHA256,
 )
 
 
@@ -91,8 +91,11 @@ def build(out_dir="dist", build_number="local", commit="", root=ROOT, now=None):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     target = out / (name + ".zip")
-    with tempfile.TemporaryDirectory(dir=out) as staging:
-        candidate = Path(staging) / target.name
+    # Stage beside the destination so the atomic move stays on the same filesystem
+    # and the release inherits the output directory's access rules on Windows.
+    with tempfile.NamedTemporaryFile(dir=out, suffix=".zip", delete=False) as staging:
+        candidate = Path(staging.name)
+    try:
         with zipfile.ZipFile(candidate, "w", zipfile.ZIP_DEFLATED) as archive:
             for path in files:
                 archive.write(path, path.relative_to(root).as_posix())  # forward slashes, even on Windows
@@ -105,6 +108,8 @@ def build(out_dir="dist", build_number="local", commit="", root=ROOT, now=None):
                 verify_artifact(archive.read(artifact), artifact)
                 verify_artifact((root / artifact).read_bytes(), artifact)
         candidate.replace(target)
+    finally:
+        candidate.unlink(missing_ok=True)
     return target, info
 
 

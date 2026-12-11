@@ -161,7 +161,7 @@ def test_the_launcher_stays_on_this_computer_unless_told_otherwise():
     assert (args.host, args.port, args.data_dir) == ("127.0.0.1", 8000, None)
 
 
-def test_launcher_runs_only_the_gateway_with_existing_service_arguments(monkeypatch):
+def test_launcher_runs_only_the_gateway_with_explicit_arguments(monkeypatch):
     calls = []
     monkeypatch.setattr(sys, "argv", ["run_local.py", "--host", "0.0.0.0", "--port", "80",
                                       "--data-dir", "/var/lib/foodcat"])
@@ -170,14 +170,20 @@ def test_launcher_runs_only_the_gateway_with_existing_service_arguments(monkeypa
     assert calls == [{"host": "0.0.0.0", "port": 80}]
 
 
-def test_the_service_file_and_the_launcher_agree():
+def test_the_service_runs_one_threaded_gunicorn_worker_on_the_existing_port():
+    from runpy import run_path
+
     unit = (DEPLOY / "foodcat.service").read_text(encoding="utf-8")
     assert "\nUser=foodcat\n" in unit and "\nAmbientCapabilities=CAP_NET_BIND_SERVICE\n" in unit
-    assert "\nEnvironmentFile=/etc/foodcat/foodcat.env\n" in unit and "\nNoNewPrivileges=true\n" in unit
+    assert "\nKillMode=mixed\n" in unit and "\nNoNewPrivileges=true\n" in unit
     command = shlex.split(re.search(r"^ExecStart=(.+)$", unit, re.M).group(1))
-    assert command[:2] == ["/opt/foodcat/current/.venv/bin/python", "run_local.py"]
-    args = run_local.parse_args(command[2:])
-    assert (args.host, args.port, args.data_dir) == ("0.0.0.0", 80, "/var/lib/foodcat")
+    assert command == ["/opt/foodcat/current/.venv/bin/gunicorn", "--config", "deploy/gunicorn.conf.py"]
+    settings = run_path(str(ROOT / command[2]))
+    assert settings["wsgi_app"] == "foodcat.gateway:create_app()"
+    assert settings["bind"] == "0.0.0.0:80"
+    assert (settings["workers"], settings["worker_class"], settings["threads"]) == (1, "gthread", 4)
+    stop_timeout = int(re.search(r"^TimeoutStopSec=(\d+)$", unit, re.M).group(1))
+    assert stop_timeout > settings["graceful_timeout"] > settings["timeout"]
 
 
 def test_the_pipeline_fills_in_both_settings_of_the_pull_script():
@@ -195,8 +201,10 @@ def test_the_health_check_reads_the_same_name_that_the_build_writes():
 
 def test_install_verifies_candidate_before_switching_production():
     script = (DEPLOY / "install_build.sh").read_text(encoding="utf-8")
-    preflight = script.index('"$DEST/.venv/bin/python" -B "$DEST/deploy/smoke.py"')
+    preflight = script.index('runuser -u foodcat -- "$DEST/.venv/bin/python" -B "$DEST/deploy/smoke.py" --gunicorn')
+    assert preflight < script.index('install -m 644 "$DEST/deploy/foodcat.service" "$UNIT"')
     assert preflight < script.index('ln -sfn "$DEST" "$APP/current"')
+    assert script.index('install -m 644 "$PREVIOUS/deploy/foodcat.service" "$UNIT"') < script.index('systemctl start foodcat')
 
 
 @pytest.mark.skipif(sys.platform == "win32" or shutil.which("bash") is None, reason="needs a Linux shell")

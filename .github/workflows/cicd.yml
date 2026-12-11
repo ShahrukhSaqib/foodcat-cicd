@@ -136,8 +136,8 @@ jobs:
         run: |
           release="$RUNNER_TEMP/foodcat-release"
           python -m zipfile -e "dist/$ZIP_NAME" "$release"
-          python -m pip install -r "$release/requirements.txt"
-          python -B "$release/deploy/smoke.py"
+          python -m pip install --only-binary=:all: -r "$release/requirements.txt"
+          python -B "$release/deploy/smoke.py" --gunicorn
 
       - name: Keep the zip as a GitHub artifact as well
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -249,7 +249,7 @@ jobs:
           echo "Sent SSM command $command_id. Waiting for the server to finish..."
 
           status=Pending
-          for _ in $(seq 1 72); do # at most six minutes
+          for _ in $(seq 1 132); do # allow time for graceful shutdown and rollback
             sleep 5
             status=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$EC2_INSTANCE_ID" \
               --query Status --output text 2>/dev/null || echo Pending)

@@ -1,13 +1,17 @@
 """Check an extracted FoodCat release locally or verify a deployed gateway."""
 
 import argparse
+from contextlib import contextmanager
 from importlib import import_module
 import json
 import math
 from pathlib import Path
+import socket
+import subprocess
 import sys
 from threading import Thread
-from urllib.error import HTTPError
+from time import monotonic, sleep
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
@@ -67,9 +71,41 @@ def verify_site(url, expected_build, opener):
     return minutes
 
 
-def verify_release():
+@contextmanager
+def production_server():
+    # Pass a pre-bound loopback socket so the check cannot collide with the live listener.
+    with socket.create_server(("127.0.0.1", 0), backlog=64) as listener:
+        url = f"http://127.0.0.1:{listener.getsockname()[1]}"
+        command = [
+            sys.executable, "-B", "-m", "gunicorn", "--config", "deploy/gunicorn.conf.py",
+            "--bind", f"fd://{listener.fileno()}",
+        ]
+        process = subprocess.Popen(command, cwd=ROOT, pass_fds=(listener.fileno(),))
+    opener = build_opener(ProxyHandler({}))
+    try:
+        deadline = monotonic() + 45
+        while process.poll() is None and monotonic() < deadline:
+            try:
+                with opener.open(url + "/health", timeout=1):
+                    break
+            except (OSError, URLError):
+                sleep(0.2)
+        else:
+            raise RuntimeError("The candidate Gunicorn worker did not become healthy.")
+        yield url, opener
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            process.wait(timeout=155)
+
+
+def verify_release(use_gunicorn=False):
     sys.path.insert(0, str(ROOT))
     expected_build = json.loads((ROOT / "build-info.json").read_text(encoding="utf-8"))["build_name"]
+    if use_gunicorn:
+        with production_server() as (url, opener):
+            return expected_build, verify_site(url, expected_build, opener)
+
     from werkzeug.serving import make_server
     from foodcat.gateway import create_app
 
@@ -99,9 +135,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", help="check an existing gateway instead of starting the extracted release")
     parser.add_argument("--expected-build", help="build name required when checking an existing gateway")
+    parser.add_argument("--gunicorn", action="store_true", help="start the extracted release using the Linux production settings")
     args = parser.parse_args()
     if bool(args.url) != bool(args.expected_build):
         parser.error("--url and --expected-build must be provided together")
+    if args.gunicorn and (args.url or sys.platform != "linux"):
+        parser.error("--gunicorn requires an extracted release on Linux")
     try:
         if args.url:
             url = args.url.rstrip("/")
@@ -110,8 +149,8 @@ def main():
             build = args.expected_build
             minutes = verify_site(url, build, build_opener())
         else:
-            build, minutes = verify_release()
-    except (ImportError, KeyError, OSError, ValueError, RuntimeError) as error:
+            build, minutes = verify_release(use_gunicorn=args.gunicorn)
+    except (ImportError, KeyError, OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         raise SystemExit(f"Smoke check failed: {error}") from error
 
     print(f"{build}: health, version, dashboard and artifact privacy verified. LightGBM predicted {minutes:.6f} minutes.")

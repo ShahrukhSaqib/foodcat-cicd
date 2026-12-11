@@ -141,6 +141,33 @@ class ShapAPITests(TestCase):
         self.assertEqual(response.status_code, 500)
         self.assertEqual(response.get_json(), {"error": "Internal Server Error"})
 
+    def test_production_shap_rate_limit_is_shared_and_only_counts_valid_requests(self):
+        with (
+            patch.dict("os.environ", {"FOODCAT_SHAP_INTERVAL_SECONDS": "90"}),
+            patch("foodcat.gateway._NEXT_SHAP_START", None),
+            patch("foodcat.gateway.monotonic", side_effect=[100, 101.1, 190]),
+            patch("foodcat.shap_explanation.explain_shap", return_value=demo_result()) as explain,
+        ):
+            client = create_app().test_client()
+            other = create_app().test_client()
+            self.assertEqual(client.post(SHAP_ROUTE, json={}).status_code, 400)
+            self.assertEqual(client.post(SHAP_ROUTE, json=DEMO_DELIVERY).status_code, 200)
+            limited = other.post(SHAP_ROUTE, json=DEMO_DELIVERY)
+            self.assertEqual(limited.status_code, 429)
+            self.assertEqual(limited.headers["Retry-After"], "89")
+            self.assertEqual(other.get("/health").status_code, 200)
+            self.assertEqual(other.post("/api/predict", json=DEMO_DELIVERY).status_code, 200)
+            self.assertEqual(other.post(SHAP_ROUTE, json=DEMO_DELIVERY).status_code, 200)
+        self.assertEqual(explain.call_count, 2)
+
+    def test_oversized_json_is_rejected_before_inference(self):
+        oversized = {**DEMO_DELIVERY, "padding": "x" * (16 * 1024)}
+        with patch("foodcat.shap_explanation.explain_shap") as explain:
+            response = self.client.post(SHAP_ROUTE, json=oversized)
+        self.assertEqual(response.status_code, 413)
+        self.assertEqual(response.get_json(), {"error": "Request Entity Too Large"})
+        explain.assert_not_called()
+
     def test_concurrent_shap_is_busy_but_prediction_and_lime_can_continue(self):
         started, release = Event(), Event()
         expected = demo_result()
