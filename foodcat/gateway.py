@@ -3,6 +3,7 @@
 import math
 import os
 from pathlib import Path
+from threading import Lock
 
 from flask import Flask, jsonify, request, send_from_directory
 from werkzeug.exceptions import BadRequest, HTTPException
@@ -12,6 +13,7 @@ from .version import build_info
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
+_SHAP_LOCK = Lock()
 
 
 def _read_delivery_features():
@@ -111,6 +113,48 @@ def create_app():
             fidelity=None if math.isnan(fidelity) else fidelity,
             coefficients=coefficients,
         )
+
+    @app.post("/api/explain/shap")
+    def explain_delivery_shap():
+        try:
+            features = _read_delivery_features()
+        except BadRequest as error:
+            return jsonify(error=error.description), 400
+
+        from .inference import InputValidationError, validate_input
+
+        # Check input before reserving the process-wide calculation slot.
+        try:
+            validated = validate_input(features)
+        except InputValidationError as error:
+            return jsonify(error=str(error)), 400
+
+        if not _SHAP_LOCK.acquire(blocking=False):
+            return jsonify(error="Another SHAP explanation is in progress. Please try again shortly."), 503
+
+        try:
+            from .shap_explanation import explain_shap
+
+            result = explain_shap(validated)
+        finally:
+            _SHAP_LOCK.release()
+
+        metrics = {
+            "black_box_prediction_minutes": float(result["Black-box Prediction"]),
+            "baseline_minutes": float(result["Baseline"]),
+            "reconstructed_prediction_minutes": float(result["Reconstructed Prediction"]),
+            "reconstruction_error_minutes": float(result["Reconstruction Error"]),
+        }
+        shap_values = [
+            {"feature": str(feature), "value": float(value)}
+            for feature, value in result["SHAP Values"].items()
+        ]
+        if not all(math.isfinite(value) for value in metrics.values()) or not all(
+            math.isfinite(entry["value"]) for entry in shap_values
+        ):
+            raise RuntimeError("SHAP produced a non-finite explanation.")
+
+        return jsonify(**metrics, shap_values=shap_values)
 
     return app
 
