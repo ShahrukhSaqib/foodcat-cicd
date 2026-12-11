@@ -53,6 +53,8 @@ body {
 
 .card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); min-height: 160px; padding: 18px; box-shadow: 0 1px 2px rgba(14, 26, 56, 0.04); }
 .card h2 { margin: 0 0 4px; font-size: 20px; }
+.prediction-time { margin: 10px 0 0; font-size: 28px; font-weight: 700; }
+.prediction-model { margin: 4px 0 0; font-size: 14px; }
 
 /* Delivery form */
 .delivery-form { display: grid; gap: 18px; margin-top: 18px; }
