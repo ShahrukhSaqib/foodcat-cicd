@@ -1,5 +1,6 @@
-"""Serve the Food Cat frontend, delivery predictions, health and build information."""
+"""Serve the Food Cat frontend, delivery predictions, explanations, health and build information."""
 
+import math
 import os
 from pathlib import Path
 
@@ -11,6 +12,19 @@ from .version import build_info
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
+
+
+def _read_delivery_features():
+    object_required = "Send the delivery features as a JSON object."
+    if not request.is_json:
+        raise BadRequest(object_required)
+    try:
+        features = request.get_json()
+    except BadRequest as error:
+        raise BadRequest("The request body is empty or contains malformed JSON.") from error
+    if not isinstance(features, dict):
+        raise BadRequest(object_required)
+    return features
 
 
 def create_app():
@@ -47,14 +61,10 @@ def create_app():
 
     @app.post("/api/predict")
     def predict():
-        if not request.is_json:
-            return jsonify(error="Send the delivery features as a JSON object."), 400
         try:
-            features = request.get_json()
-        except BadRequest:
-            return jsonify(error="The request body is empty or contains malformed JSON."), 400
-        if not isinstance(features, dict):
-            return jsonify(error="Send the delivery features as a JSON object."), 400
+            features = _read_delivery_features()
+        except BadRequest as error:
+            return jsonify(error=error.description), 400
 
         # Load the model on the first prediction request so the other routes can start independently.
         from .inference import InputValidationError, predict_delivery_time
@@ -64,6 +74,43 @@ def create_app():
         except InputValidationError as error:
             return jsonify(error=str(error)), 400
         return jsonify(predicted_delivery_time_minutes=minutes, model="LightGBM")
+
+    @app.post("/api/explain/lime")
+    def explain_delivery():
+        try:
+            features = _read_delivery_features()
+        except BadRequest as error:
+            return jsonify(error=error.description), 400
+
+        from .inference import InputValidationError
+        from .lime_explanation import explain_lime
+
+        try:
+            result = explain_lime(features)
+        except InputValidationError as error:
+            return jsonify(error=str(error)), 400
+
+        black_box = float(result["Black-box Prediction"])
+        surrogate = float(result["Surrogate Prediction"])
+        fidelity = float(result["Fidelity"])
+        coefficients = [
+            {"feature": str(feature), "coefficient": float(value)}
+            for feature, value in result["Coefficients"].items()
+        ]
+        if not (
+            math.isfinite(black_box)
+            and math.isfinite(surrogate)
+            and not math.isinf(fidelity)
+            and all(math.isfinite(entry["coefficient"]) for entry in coefficients)
+        ):
+            raise RuntimeError("LIME produced a non-finite prediction, coefficient or infinite fidelity.")
+
+        return jsonify(
+            black_box_prediction_minutes=black_box,
+            surrogate_prediction_minutes=surrogate,
+            fidelity=None if math.isnan(fidelity) else fidelity,
+            coefficients=coefficients,
+        )
 
     return app
 
