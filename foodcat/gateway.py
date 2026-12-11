@@ -1,10 +1,10 @@
-"""Serve the Food Cat frontend, health check and live build information."""
+"""Serve the Food Cat frontend, delivery predictions, health and build information."""
 
 import os
 from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
-from werkzeug.exceptions import HTTPException
+from werkzeug.exceptions import BadRequest, HTTPException
 
 from .version import build_info
 
@@ -44,6 +44,26 @@ def create_app():
     @app.get("/api/version")
     def version():
         return jsonify(running)
+
+    @app.post("/api/predict")
+    def predict():
+        if not request.is_json:
+            return jsonify(error="Send the delivery features as a JSON object."), 400
+        try:
+            features = request.get_json()
+        except BadRequest:
+            return jsonify(error="The request body is empty or contains malformed JSON."), 400
+        if not isinstance(features, dict):
+            return jsonify(error="Send the delivery features as a JSON object."), 400
+
+        # Load the model on the first prediction request so the other routes can start independently.
+        from .inference import InputValidationError, predict_delivery_time
+
+        try:
+            minutes = predict_delivery_time(features)
+        except InputValidationError as error:
+            return jsonify(error=str(error)), 400
+        return jsonify(predicted_delivery_time_minutes=minutes, model="LightGBM")
 
     return app
 

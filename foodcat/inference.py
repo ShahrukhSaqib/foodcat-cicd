@@ -17,32 +17,36 @@ if _FEATURES != tuple(_FEATURE_METADATA["Selected Features"]):
     raise RuntimeError("The saved feature metadata does not match the pipeline's input columns.")
 
 
+class InputValidationError(ValueError):
+    """Invalid delivery features with an error message suitable for the caller."""
+
+
 def validate_input(features: Mapping[str, object]) -> dict[str, float | str]:
     """Return the required features with validated values, or raise ValueError."""
     if not isinstance(features, Mapping):
-        raise ValueError("Delivery features must be provided as a mapping of feature names to values.")
+        raise InputValidationError("Delivery features must be provided as a mapping of feature names to values.")
 
     missing = [name for name in _FEATURES if name not in features]
     if missing:
-        raise ValueError("Missing required features: " + ", ".join(missing))
+        raise InputValidationError("Missing required features: " + ", ".join(missing))
 
     validated = {}
     for name, bounds in _FEATURE_METADATA["Numerical Ranges"].items():
         value = features[name]
         if isinstance(value, bool) or not isinstance(value, Real):
-            raise ValueError(f"{name} must be a real number.")
+            raise InputValidationError(f"{name} must be a real number.")
         if not -math.inf < value < math.inf:
-            raise ValueError(f"{name} must be finite.")
+            raise InputValidationError(f"{name} must be finite.")
 
         minimum, maximum = bounds["Minimum"], bounds["Maximum"]
         if not minimum <= value <= maximum:
-            raise ValueError(f"{name} must be between {minimum} and {maximum} inclusive.")
+            raise InputValidationError(f"{name} must be between {minimum} and {maximum} inclusive.")
         validated[name] = float(value)
 
     for name, allowed in _FEATURE_METADATA["Categorical Values"].items():
         value = features[name]
         if not isinstance(value, str) or value not in allowed:
-            raise ValueError(f"{name} must be one of: {', '.join(allowed)}.")
+            raise InputValidationError(f"{name} must be one of: {', '.join(allowed)}.")
         validated[name] = value
 
     return validated
