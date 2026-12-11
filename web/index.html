@@ -3,14 +3,46 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Food Cat</title>
+  <title>Food Delivery Time Prediction | Food Cat</title>
   <link rel="icon" href="/static/favicon.png" type="image/png">
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
-  <div id="notice" class="notice" role="status" aria-live="polite"></div>
-  <div id="app"></div>
-  <noscript>Food Cat needs JavaScript to run in the browser.</noscript>
-  <script src="/static/app.js"></script>
+<body class="page">
+  <header class="bar">
+    <div class="wrap bar-row">
+      <div class="brand">
+        <img src="/static/logo.png" alt="The Food Cat" width="163" height="48">
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="wrap hero-in">
+        <h1>Food Delivery Time Prediction</h1>
+        <picture class="hero-art">
+          <source media="(max-width: 720px)" srcset="/static/logo-stacked.png" width="440" height="472">
+          <img src="/static/logo-icon.png" alt="" width="480" height="444">
+        </picture>
+      </div>
+    </div>
+
+    <div class="wrap grid">
+      <section class="card" aria-labelledby="delivery-information">
+        <h2 id="delivery-information">Delivery Information</h2>
+      </section>
+      <section class="card" aria-labelledby="prediction-results">
+        <h2 id="prediction-results">Prediction Results</h2>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap foot-row">
+      <div class="foot-brand">The Food Cat</div>
+      <p class="foot-version version" id="version" hidden></p>
+    </div>
+  </footer>
+  <script src="/static/app.js" defer></script>
 </body>
 </html>
