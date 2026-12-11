@@ -33,6 +33,7 @@ const predictButton = deliveryForm.querySelector('button[type="submit"]');
 const predictionResult = document.getElementById("prediction-result");
 const predictionTime = document.getElementById("prediction-time");
 const predictionModel = document.getElementById("prediction-model");
+const limeExplanation = setupLimeExplanation();
 let pendingPrediction = null;
 
 function clearPrediction() {
@@ -43,6 +44,7 @@ function clearPrediction() {
   predictionResult.hidden = true;
   predictionTime.textContent = "";
   predictionModel.textContent = "";
+  limeExplanation.clear();
 }
 
 deliveryForm.addEventListener("submit", async (event) => {
@@ -60,6 +62,7 @@ deliveryForm.addEventListener("submit", async (event) => {
   }
 
   const request = new AbortController();
+  const body = JSON.stringify(features);
   pendingPrediction = request;
   predictButton.disabled = true;
   formStatus.textContent = "Predicting delivery time…";
@@ -68,7 +71,7 @@ deliveryForm.addEventListener("submit", async (event) => {
     const response = await fetch("/api/predict", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(features),
+      body,
       signal: request.signal,
     });
     const result = await response.json().catch(() => null);
@@ -90,6 +93,7 @@ deliveryForm.addEventListener("submit", async (event) => {
     predictionTime.textContent = minutes.toFixed(2) + " minutes";
     predictionModel.textContent = result.model + " model";
     predictionResult.hidden = false;
+    limeExplanation.showForPrediction(body);
     formStatus.textContent = "";
   } catch {
     if (pendingPrediction === request) {

@@ -195,6 +195,35 @@
             <p class="prediction-model" id="prediction-model"></p>
           </div>
         </div>
+        <section class="lime-explanation" id="lime-explanation" aria-labelledby="lime-heading" hidden>
+          <h3 id="lime-heading">LIME Explanation</h3>
+          <button class="lime-trigger" id="explain-lime" type="button">Explain with LIME</button>
+          <p class="lime-status" id="lime-status" role="status"></p>
+          <div id="lime-result" hidden>
+            <dl class="lime-metrics">
+              <div><dt>LightGBM black-box prediction</dt><dd id="lime-black-box"></dd></div>
+              <div><dt>Local surrogate prediction</dt><dd id="lime-surrogate"></dd></div>
+              <div><dt>Weighted local R²</dt><dd id="lime-fidelity"></dd></div>
+            </dl>
+            <p class="field-note" id="lime-fidelity-label"></p>
+            <p class="field-note">Low fidelity limits confidence in the explanation. The notebook rates R² ≤ 0.50 as poor, 0.50 &lt; R² &lt; 0.70 as moderate, and R² ≥ 0.70 as good or excellent.</p>
+
+            <figure class="lime-figure">
+              <figcaption>Local surrogate model coefficients</figcaption>
+              <p class="field-note">Numerical coefficients use standardized inputs. Categorical inputs are coded 1 when the perturbed value matches the original observation and 0 otherwise. Signs describe the fitted relationship in that representation.</p>
+              <div class="lime-chart-key" aria-hidden="true"><span>← Negative</span><span>Positive →</span></div>
+              <ul class="lime-chart" id="lime-chart"></ul>
+            </figure>
+
+            <details class="lime-coefficient-details">
+              <summary>View all 16 coefficients in model order</summary>
+              <table class="lime-table">
+                <thead><tr><th scope="col">Original feature name</th><th scope="col">Coefficient</th></tr></thead>
+                <tbody id="lime-coefficient-rows"></tbody>
+              </table>
+            </details>
+          </div>
+        </section>
       </section>
     </div>
   </main>
@@ -206,6 +235,7 @@
     </div>
   </footer>
   <script src="/static/delivery-demo.js" defer></script>
+  <script src="/static/lime-view.js" defer></script>
   <script src="/static/app.js" defer></script>
 </body>
 </html>

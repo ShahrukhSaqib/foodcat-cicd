@@ -58,6 +58,35 @@ body {
 .prediction-time { margin: 10px 0 0; font-size: 28px; font-weight: 700; }
 .prediction-model { margin: 4px 0 0; font-size: 14px; }
 
+/* LIME explanation */
+.lime-explanation { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.lime-explanation h3 { margin: 0 0 8px; font-size: 18px; }
+.lime-status { margin: 8px 0; font-size: 14px; }
+.lime-status:empty { margin: 0; }
+.lime-metrics { display: grid; gap: 6px; margin: 12px 0 6px; font-size: 14px; }
+.lime-metrics div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.lime-metrics dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lime-figure { margin: 16px 0; }
+.lime-figure figcaption { font-weight: 700; }
+.lime-chart-key { display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; }
+.lime-chart { list-style: none; display: grid; gap: 7px; margin: 6px 0 0; padding: 0; }
+.lime-chart-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(65px, 1fr) minmax(7ch, auto);
+  gap: 8px; align-items: center; font-size: 12px;
+}
+.lime-track { position: relative; height: 12px; border-radius: 3px; background: var(--cream); }
+.lime-track::after { content: ""; position: absolute; inset: -2px auto -2px 50%; border-left: 1px solid var(--navy); }
+.lime-bar { position: absolute; top: 1px; bottom: 1px; border-radius: 2px; }
+.lime-negative { right: 50%; background: #315596; }
+.lime-positive { left: 50%; background: var(--tangerine); }
+.lime-chart-value, .lime-table td { text-align: right; font-variant-numeric: tabular-nums; }
+.lime-coefficient-details summary { cursor: pointer; font-size: 14px; font-weight: 700; }
+.lime-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+.lime-table th, .lime-table td { padding: 4px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.lime-table th { text-align: left; }
+.lime-table thead th:last-child { text-align: right; }
+.lime-table tbody th { font-weight: 400; }
+
 /* Delivery form */
 .delivery-form { display: grid; gap: 18px; margin-top: 18px; }
 .delivery-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -75,13 +104,13 @@ body {
 .advanced-inputs summary { cursor: pointer; font-weight: 700; }
 .advanced-inputs fieldset { margin-top: 12px; }
 .form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.form-actions button {
+.form-actions button, .lime-trigger {
   padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--cream); color: inherit; font: inherit; font-weight: 700; cursor: pointer;
 }
 .form-actions button[type="submit"] { border-color: var(--tangerine); background: var(--tangerine); }
-.form-actions button:disabled { opacity: 0.55; cursor: default; }
-.delivery-form :focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.form-actions button:disabled, .lime-trigger:disabled { opacity: 0.55; cursor: default; }
+.delivery-form :focus-visible, .lime-explanation :focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 .form-status { margin: 0; font-size: 14px; }
 .form-status:empty { margin-top: -18px; }
 @media (max-width: 500px) { .form-fields { grid-template-columns: 1fr; } }
