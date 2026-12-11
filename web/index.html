@@ -20,7 +20,7 @@
     <div class="hero">
       <div class="wrap hero-in">
         <div>
-          <p class="demo-label">Demonstration environment</p>
+          <p class="demo-label">Delivery time estimates</p>
           <h1>Delivery Operations Dashboard</h1>
           <p class="hero-description">Food Delivery Time Prediction for dispatch teams using known pickup delay and delivery conditions.</p>
         </div>
@@ -37,7 +37,7 @@
         <form class="delivery-form" id="delivery-form">
           <fieldset>
             <legend>Delivery scenario selection</legend>
-            <label class="profile-field">Demonstration order
+            <label class="profile-field">Example order
               <select id="scenario-profile">
                 <option value="">Custom delivery</option>
               </select>
@@ -48,7 +48,7 @@
           <fieldset>
             <legend>Restaurant and delivery details</legend>
             <div class="form-fields">
-              <label>Demonstration restaurant
+              <label>Example restaurant
                 <select id="restaurant-profile" aria-describedby="restaurant-override">
                   <option value="">Manual restaurant inputs</option>
                 </select>
@@ -63,7 +63,7 @@
 
           <fieldset>
             <legend>Assigned delivery partner</legend>
-            <label class="profile-field">Demonstration rider
+            <label class="profile-field">Example rider
               <select id="rider-profile" aria-describedby="rider-override">
                 <option value="">Manual rider inputs</option>
               </select>
@@ -206,7 +206,7 @@
               <div><dt>Weighted local R²</dt><dd id="lime-fidelity"></dd></div>
             </dl>
             <p class="field-note" id="lime-fidelity-label"></p>
-            <p class="field-note">Low fidelity limits confidence in the explanation. The notebook rates R² ≤ 0.50 as poor, 0.50 &lt; R² &lt; 0.70 as moderate, and R² ≥ 0.70 as good or excellent.</p>
+            <p class="field-note">Low fidelity limits confidence in the explanation. Fidelity is poor when R² ≤ 0.50, moderate when 0.50 &lt; R² &lt; 0.70, and good or excellent when R² ≥ 0.70.</p>
 
             <figure class="lime-figure">
               <figcaption>Local surrogate model coefficients</figcaption>
@@ -258,7 +258,7 @@
           <button class="comparison-trigger" id="compare-explanations" type="button" disabled>Compare LIME and SHAP</button>
           <p class="comparison-status" id="comparison-status" role="status"></p>
           <div id="comparison-result" hidden>
-            <p class="field-note">This comparison uses the explanation values supplied by this browser. The server validates their declared inputs and uses the supplied scores as given.</p>
+            <p class="field-note">The comparison checks that the delivery inputs supplied with both explanations match, then calculates agreement from the explanation values as provided.</p>
             <dl class="comparison-metrics">
               <div><dt>LIME top three</dt><dd id="comparison-lime-top"></dd></div>
               <div><dt>SHAP top three</dt><dd id="comparison-shap-top"></dd></div>
@@ -267,7 +267,7 @@
               <div><dt>Comparable features for directional agreement</dt><dd id="comparison-comparable"></dd></div>
               <div><dt>Directional agreement</dt><dd id="comparison-directional-agreement"></dd></div>
             </dl>
-            <p class="field-note">The notebook ranks each method’s features by absolute magnitude. Feature agreement is the number of shared top-three features divided by three.</p>
+            <p class="field-note">LIME coefficients and SHAP contributions are ranked separately by absolute magnitude. Feature agreement is the number of shared top-three features divided by three.</p>
             <p class="field-note">Directional agreement is the fraction of comparable features with matching signs. A comparable feature is shared and categorical, has both matching and different values in the SHAP background, and has magnitudes greater than 10⁻¹⁰ in both explanations. N/A means the comparison has no eligible features.</p>
             <p class="field-note">LIME coefficients describe the local surrogate. SHAP contributions attribute the model prediction relative to its background baseline. Agreement measures overlap and sign alignment between the explanations.</p>
           </div>

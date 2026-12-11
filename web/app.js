@@ -1,9 +1,7 @@
 "use strict";
 
 function versionText(version) {
-  if (version.build === "local") return "Version " + version.version + " (local copy)";
-  return "Version " + version.version + ", build " + version.build +
-    (version.commit ? " (commit " + version.commit + ")" : "");
+  return "Version " + version.version;
 }
 
 async function loadVersion() {
@@ -15,7 +13,7 @@ async function loadVersion() {
     footerVersion.append(document.createTextNode(versionText(version)));
     footerVersion.hidden = false;
   } catch {
-    // The page is still usable if build information is unavailable.
+    // The page is still usable if version information is unavailable.
   }
 }
 
