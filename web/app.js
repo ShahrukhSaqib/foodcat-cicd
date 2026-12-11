@@ -34,6 +34,7 @@ const predictionResult = document.getElementById("prediction-result");
 const predictionTime = document.getElementById("prediction-time");
 const predictionModel = document.getElementById("prediction-model");
 const limeExplanation = setupLimeExplanation();
+const shapExplanation = setupShapExplanation();
 let pendingPrediction = null;
 
 function clearPrediction() {
@@ -45,6 +46,7 @@ function clearPrediction() {
   predictionTime.textContent = "";
   predictionModel.textContent = "";
   limeExplanation.clear();
+  shapExplanation.clear();
 }
 
 deliveryForm.addEventListener("submit", async (event) => {
@@ -94,6 +96,7 @@ deliveryForm.addEventListener("submit", async (event) => {
     predictionModel.textContent = result.model + " model";
     predictionResult.hidden = false;
     limeExplanation.showForPrediction(body);
+    shapExplanation.showForPrediction(body);
     formStatus.textContent = "";
   } catch {
     if (pendingPrediction === request) {

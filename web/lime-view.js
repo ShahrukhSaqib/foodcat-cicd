@@ -1,6 +1,6 @@
 "use strict";
 
-const limeFeatureLabels = {
+const deliveryFeatureLabels = {
   Delivery_person_Age: "Rider age",
   Delivery_person_Ratings: "Rider rating",
   Restaurant_latitude: "Restaurant latitude",
@@ -31,15 +31,15 @@ function isLimeResult(result) {
       !Number.isFinite(result.surrogate_prediction_minutes) ||
       (result.fidelity !== null && !Number.isFinite(result.fidelity)) ||
       !Array.isArray(result.coefficients) ||
-      result.coefficients.length !== Object.keys(limeFeatureLabels).length) {
+      result.coefficients.length !== Object.keys(deliveryFeatureLabels).length) {
     return false;
   }
   return result.coefficients.every(
-    (entry) => Object.hasOwn(limeFeatureLabels, entry?.feature) && Number.isFinite(entry.coefficient),
+    (entry) => Object.hasOwn(deliveryFeatureLabels, entry?.feature) && Number.isFinite(entry.coefficient),
   ) && new Set(result.coefficients.map((entry) => entry.feature)).size === result.coefficients.length;
 }
 
-function signedCoefficient(value) {
+function signedExplanationValue(value) {
   return (value > 0 ? "+" : "") + String(value);
 }
 
@@ -53,7 +53,7 @@ function renderLimeCoefficients(coefficients, chart, tableBody) {
     const row = document.createElement("li");
     row.className = "lime-chart-row";
     const name = document.createElement("span");
-    name.textContent = limeFeatureLabels[feature];
+    name.textContent = deliveryFeatureLabels[feature];
     const track = document.createElement("span");
     track.className = "lime-track";
     track.setAttribute("aria-hidden", "true");
@@ -63,7 +63,7 @@ function renderLimeCoefficients(coefficients, chart, tableBody) {
     track.append(bar);
     const value = document.createElement("span");
     value.className = "lime-chart-value";
-    value.textContent = signedCoefficient(Number(coefficient.toPrecision(4)));
+    value.textContent = signedExplanationValue(Number(coefficient.toPrecision(4)));
     row.append(name, track, value);
     chart.append(row);
   }
@@ -74,7 +74,7 @@ function renderLimeCoefficients(coefficients, chart, tableBody) {
     name.scope = "row";
     name.textContent = feature;
     const value = document.createElement("td");
-    value.textContent = signedCoefficient(coefficient);
+    value.textContent = signedExplanationValue(coefficient);
     row.append(name, value);
     tableBody.append(row);
   }

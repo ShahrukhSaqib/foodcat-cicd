@@ -224,6 +224,35 @@
             </details>
           </div>
         </section>
+        <section class="shap-explanation" id="shap-explanation" aria-labelledby="shap-heading" hidden>
+          <h3 id="shap-heading">SHAP Explanation</h3>
+          <button class="shap-trigger" id="explain-shap" type="button">Explain with SHAP</button>
+          <p class="shap-status" id="shap-status" role="status"></p>
+          <div id="shap-result" hidden>
+            <dl class="shap-metrics">
+              <div><dt>Background baseline</dt><dd id="shap-baseline"></dd></div>
+              <div><dt>LightGBM prediction</dt><dd id="shap-black-box"></dd></div>
+              <div><dt>Reconstructed prediction</dt><dd id="shap-reconstructed"></dd></div>
+              <div><dt>Reconstruction error</dt><dd id="shap-error"></dd></div>
+            </dl>
+            <figure class="shap-figure">
+              <figcaption>SHAP contributions in minutes</figcaption>
+              <p class="field-note">The waterfall adds each model attribution to the background baseline to reconstruct the delivery-time prediction.</p>
+              <div class="shap-axis" aria-hidden="true">
+                <span>Cumulative minutes</span>
+                <span class="shap-axis-range"><span id="shap-axis-min"></span><span id="shap-axis-max"></span></span>
+              </div>
+              <ol class="shap-waterfall" id="shap-waterfall"></ol>
+            </figure>
+            <details class="shap-value-details">
+              <summary>View all 16 SHAP values in model order</summary>
+              <table class="shap-table">
+                <thead><tr><th scope="col">Original feature name</th><th scope="col">Contribution (min)</th></tr></thead>
+                <tbody id="shap-value-rows"></tbody>
+              </table>
+            </details>
+          </div>
+        </section>
       </section>
     </div>
   </main>
@@ -236,6 +265,7 @@
   </footer>
   <script src="/static/delivery-demo.js" defer></script>
   <script src="/static/lime-view.js" defer></script>
+  <script src="/static/shap-view.js" defer></script>
   <script src="/static/app.js" defer></script>
 </body>
 </html>

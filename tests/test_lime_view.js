@@ -70,7 +70,7 @@ function dashboard(features = demo) {
       return handler(url, options);
     },
   });
-  for (const name of ["delivery-demo.js", "lime-view.js", "app.js"]) {
+  for (const name of ["delivery-demo.js", "lime-view.js", "shap-view.js", "app.js"]) {
     vm.runInContext(fs.readFileSync(path.join(root, "web", name), "utf8"), context);
   }
   return {
